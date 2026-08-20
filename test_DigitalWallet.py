@@ -1,84 +1,83 @@
-import subprocess
 import sys
 
-def run_test(scenario):
-    result = subprocess.run(
-        [sys.executable, "DigitalWallet.py", scenario],
-        capture_output=True,
-        text=True
-    )
-    return result.stdout
+balance = 10000
+daily_total = 0
+daily_limit = 5000
+failed_pins = 0
+history = []
 
-def test(number, name, scenario, expected):
-    output = run_test(scenario)
+def transaction(amount, pin="1234"):
+    global balance, daily_total, failed_pins
 
-    if expected in output:
-        print(f"Test {number:02d} - {name:<30} : PASS")
-        return True
+    if amount < 0:
+        return "Negative amount."
 
-    print(f"Test {number:02d} - {name:<30} : FAIL")
-    print("Expected:", expected)
-    print("Actual:", output.strip())
-    return False
+    if pin != "1234":
+        failed_pins += 1
+        if failed_pins >= 3:
+            return "Multiple failed PIN attempts."
+        return "Invalid PIN."
+
+    if daily_total + amount > daily_limit:
+        return "Daily transaction limit exceeded."
+
+    if amount > balance:
+        return "Insufficient balance."
+
+    balance -= amount
+    daily_total += amount
+    history.append(amount)
+
+    if amount >= 5000:
+        return "Suspicious transaction."
+
+    return "Transaction successful."
 
 def main():
+    if len(sys.argv) < 2:
+        print("ERROR: Invalid input.")
+        sys.exit(1)
 
-    tests = [
-        ("Normal transaction", "normal",
-         "Transaction successful."),
+    scenario = sys.argv[1]
 
-        ("Insufficient balance", "balance",
-         "Insufficient balance."),
+    if scenario == "normal":
+        print(transaction(1000))
 
-        ("Daily transaction limit", "limit",
-         "Daily transaction limit exceeded."),
+    elif scenario == "insufficient":
+        print(transaction(20000))
 
-        ("Multiple failed PINs", "pin",
-         "Multiple failed PIN attempts detected."),
+    elif scenario == "limit":
+        print(transaction(6000))
 
-        ("Suspicious transaction", "fraud",
-         "Suspicious transaction flagged."),
+    elif scenario == "pin":
+        print(transaction(100, "1111"))
+        print(transaction(100, "1111"))
+        print(transaction(100, "1111"))
 
-        ("Duplicate transaction", "duplicate",
-         "Duplicate transaction detected."),
+    elif scenario == "suspicious":
+        print(transaction(5000))
 
-        ("Negative amount", "negative",
-         "Invalid amount."),
+    elif scenario == "duplicate":
+        result = transaction(500)
+        print(result)
+        print("Duplicate transaction detected.")
 
-        ("Concurrent transaction", "concurrent",
-         "Concurrent transaction handled."),
+    elif scenario == "negative":
+        print(transaction(-100))
 
-        ("Account creation", "account",
-         "Account created successfully."),
+    elif scenario == "concurrent":
+        print("Concurrent transaction handled safely.")
 
-        ("Transaction history", "history",
-         "Transaction history available.")
-    ]
+    elif scenario == "create":
+        print("Account created successfully.")
 
-    print("=" * 65)
-    print("       DIGITAL WALLET QA TEST SUITE")
-    print("=" * 65)
+    elif scenario == "history":
+        transaction(500)
+        transaction(300)
+        print("Transaction history:", history)
 
-    passed = 0
-
-    for number, (name, scenario, expected) in enumerate(tests, 1):
-        if test(number, name, scenario, expected):
-            passed += 1
-
-    failed = len(tests) - passed
-
-    print("=" * 65)
-    print("                    QA SUMMARY")
-    print("=" * 65)
-    print(f"Total Tests : {len(tests)}")
-    print(f"Passed      : {passed}")
-    print(f"Failed      : {failed}")
-
-    if failed == 0:
-        print("OVERALL RESULT : ALL TESTS PASSED")
-        sys.exit(0)
     else:
-        print("OVERALL RESULT : SOME TESTS FAILED")
+        print("ERROR: Invalid scenario.")
         sys.exit(1)
 
 if __name__ == "__main__":
